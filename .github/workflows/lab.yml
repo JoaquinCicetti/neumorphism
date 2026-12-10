@@ -1,0 +1,41 @@
+name: lab
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lab
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Create React App 4 and node-sass 5 need Node 14.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 14
+          cache: yarn
+
+      - name: Build for the subdomain root
+        env:
+          PUBLIC_URL: /
+        run: |
+          yarn install --frozen-lockfile
+          yarn build
+
+      - name: Publish to the lab
+        env:
+          LAB_DEPLOY_TOKEN: ${{ secrets.LAB_DEPLOY_TOKEN }}
+        run: |
+          tar -czf site.tgz -C build .
+          curl --fail-with-body -X PUT --data-binary @site.tgz \
+            -H "Authorization: Bearer $LAB_DEPLOY_TOKEN" \
+            https://joaquincicetti.com.ar/api/static/neumorphism
